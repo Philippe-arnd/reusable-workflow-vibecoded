@@ -64,11 +64,22 @@ jobs:
       - name: 🔍 Find associated PR and check eligibility
         id: find-pr
         uses: actions/github-script@v9
+        # Inputs reach the scripts through env, never interpolated into the JS:
+        # triggering-branch is a PR's head branch name, chosen by whoever opens it
+        # (a fork included), and would otherwise run as code with a write token.
+        env:
+          AM_BRANCH: ${{ inputs.triggering-branch }}
+          AM_BASE: ${{ inputs.base-branch }}
+          AM_BLOCK_LABEL: ${{ inputs.block-label }}
+          AM_REQUIRED: ${{ inputs.required-checks }}
+          AM_CONDITIONAL: ${{ inputs.conditional-checks }}
+          AM_LABEL: ${{ inputs.failure-issue-label }}
+          AM_METHOD: ${{ inputs.merge-method }}
         with:
           script: |
-            const branch = '${{ inputs.triggering-branch }}';
-            const baseBranch = '${{ inputs.base-branch }}';
-            const blockLabel = '${{ inputs.block-label }}';
+            const branch = process.env.AM_BRANCH;
+            const baseBranch = process.env.AM_BASE;
+            const blockLabel = process.env.AM_BLOCK_LABEL;
 
             const { data: prs } = await github.rest.pulls.list({
               owner: context.repo.owner,
@@ -111,15 +122,24 @@ jobs:
         id: check-status
         if: steps.find-pr.outputs.pr_number != ''
         uses: actions/github-script@v9
+        env:
+          AM_PR: ${{ steps.find-pr.outputs.pr_number }}
+          AM_BRANCH: ${{ inputs.triggering-branch }}
+          AM_BASE: ${{ inputs.base-branch }}
+          AM_BLOCK_LABEL: ${{ inputs.block-label }}
+          AM_REQUIRED: ${{ inputs.required-checks }}
+          AM_CONDITIONAL: ${{ inputs.conditional-checks }}
+          AM_LABEL: ${{ inputs.failure-issue-label }}
+          AM_METHOD: ${{ inputs.merge-method }}
         with:
           script: |
-            const prNumber = parseInt('${{ steps.find-pr.outputs.pr_number }}');
-            const requiredChecks = `${{ inputs.required-checks }}`
+            const prNumber = parseInt(process.env.AM_PR);
+            const requiredChecks = (process.env.AM_REQUIRED || '')
               .split('\n')
               .map(s => s.trim())
               .filter(Boolean);
 
-            const conditionalChecks = `${{ inputs.conditional-checks }}`
+            const conditionalChecks = (process.env.AM_CONDITIONAL || '')
               .split('\n')
               .map(s => s.trim())
               .filter(Boolean);
@@ -239,10 +259,19 @@ jobs:
         # Only for a genuine red check — a timeout (checks still running/slow) is not a breaking change.
         if: inputs.file-issue-on-failure && steps.check-status.outputs.reason == 'failure' && steps.check-status.outputs.pr_number != ''
         uses: actions/github-script@v9
+        env:
+          AM_PR: ${{ steps.check-status.outputs.pr_number }}
+          AM_BRANCH: ${{ inputs.triggering-branch }}
+          AM_BASE: ${{ inputs.base-branch }}
+          AM_BLOCK_LABEL: ${{ inputs.block-label }}
+          AM_REQUIRED: ${{ inputs.required-checks }}
+          AM_CONDITIONAL: ${{ inputs.conditional-checks }}
+          AM_LABEL: ${{ inputs.failure-issue-label }}
+          AM_METHOD: ${{ inputs.merge-method }}
         with:
           script: |
-            const prNumber = parseInt('${{ steps.check-status.outputs.pr_number }}');
-            const label = '${{ inputs.failure-issue-label }}';
+            const prNumber = parseInt(process.env.AM_PR);
+            const label = process.env.AM_LABEL;
 
             const { data: pr } = await github.rest.pulls.get({
               owner: context.repo.owner,
@@ -293,10 +322,19 @@ jobs:
         id: merge
         if: steps.check-status.outputs.ready == 'true'
         uses: actions/github-script@v9
+        env:
+          AM_PR: ${{ steps.check-status.outputs.pr_number }}
+          AM_BRANCH: ${{ inputs.triggering-branch }}
+          AM_BASE: ${{ inputs.base-branch }}
+          AM_BLOCK_LABEL: ${{ inputs.block-label }}
+          AM_REQUIRED: ${{ inputs.required-checks }}
+          AM_CONDITIONAL: ${{ inputs.conditional-checks }}
+          AM_LABEL: ${{ inputs.failure-issue-label }}
+          AM_METHOD: ${{ inputs.merge-method }}
         with:
           script: |
-            const prNumber = parseInt('${{ steps.check-status.outputs.pr_number }}');
-            const method = '${{ inputs.merge-method }}';
+            const prNumber = parseInt(process.env.AM_PR);
+            const method = process.env.AM_METHOD;
 
             try {
               const result = await github.rest.pulls.merge({
@@ -311,12 +349,12 @@ jobs:
                 issue_number: prNumber,
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                body: `🤖 All required CI checks passed. This PR has been automatically merged to \`${{ inputs.base-branch }}\` (${method}).`,
+                body: `🤖 All required CI checks passed. This PR has been automatically merged to \`${process.env.AM_BASE}\` (${method}).`,
               });
 
               // Close any failure issue filed for this PR on an earlier (now-fixed) attempt.
               const marker = `<!-- renovate-ci-failure-pr-${prNumber} -->`;
-              const label = '${{ inputs.failure-issue-label }}';
+              const label = process.env.AM_LABEL;
               const { data: openIssues } = await github.rest.issues.listForRepo({
                 owner: context.repo.owner,
                 repo: context.repo.repo,

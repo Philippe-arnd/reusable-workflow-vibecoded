@@ -7,10 +7,6 @@ on:
         description: 'Newline-separated list of check names that must all pass before merging'
         type: string
         required: true
-      conditional-checks:
-        description: 'Newline-separated list of check names that block merging only if they ran (skipped when check run is absent)'
-        type: string
-        default: ''
       merge-method:
         description: 'Merge method: squash, merge, or rebase'
         type: string
@@ -50,7 +46,7 @@ jobs:
   auto-merge:
     name: 🤖 Auto Merge
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 5
     # Run on both success and failure of the triggering workflow — not just success.
     # A caller with a single CI workflow (no other workflow_run to pick up the slack)
     # would otherwise never evaluate check-status at all when that workflow fails,
@@ -72,7 +68,6 @@ jobs:
           AM_BASE: ${{ inputs.base-branch }}
           AM_BLOCK_LABEL: ${{ inputs.block-label }}
           AM_REQUIRED: ${{ inputs.required-checks }}
-          AM_CONDITIONAL: ${{ inputs.conditional-checks }}
           AM_LABEL: ${{ inputs.failure-issue-label }}
           AM_METHOD: ${{ inputs.merge-method }}
         with:
@@ -130,18 +125,12 @@ jobs:
           AM_BASE: ${{ inputs.base-branch }}
           AM_BLOCK_LABEL: ${{ inputs.block-label }}
           AM_REQUIRED: ${{ inputs.required-checks }}
-          AM_CONDITIONAL: ${{ inputs.conditional-checks }}
           AM_LABEL: ${{ inputs.failure-issue-label }}
           AM_METHOD: ${{ inputs.merge-method }}
         with:
           script: |
             const prNumber = parseInt(process.env.AM_PR);
             const requiredChecks = (process.env.AM_REQUIRED || '')
-              .split('\n')
-              .map(s => s.trim())
-              .filter(Boolean);
-
-            const conditionalChecks = (process.env.AM_CONDITIONAL || '')
               .split('\n')
               .map(s => s.trim())
               .filter(Boolean);
@@ -155,112 +144,43 @@ jobs:
             const sha = pr.head.sha;
             // The merge step merges this commit and no other.
             core.setOutput('sha', sha);
-            const MAX_ATTEMPTS = 16;
-            const POLL_INTERVAL_MS = 30_000;
-
+            // The CI workflow is over when this runs, so its checks are final. The
+            // short retry only covers the checks API lagging behind.
             const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+            let pending = [];
+            let checkMap = {};
 
-            const getCheckMap = async () => {
+            for (let attempt = 1; attempt <= 3; attempt++) {
               const { data: checks } = await github.rest.checks.listForRef({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 ref: sha,
                 per_page: 100,
               });
-              const map = {};
+              checkMap = {};
+              // Keep the most recent run for each check name
               for (const run of checks.check_runs) {
-                // Keep the most recent run for each check name
-                if (!map[run.name] || run.id > map[run.name].id) {
-                  map[run.name] = { id: run.id, status: run.status, conclusion: run.conclusion };
-                }
+                if (!checkMap[run.name] || run.id > checkMap[run.name].id) checkMap[run.name] = run;
               }
-              return map;
-            };
-
-            let attempt = 0;
-            while (attempt < MAX_ATTEMPTS) {
-              attempt++;
-              const checkMap = await getCheckMap();
-
-              // Detect any required check that has already failed — no point waiting
-              let failedEarly = false;
-              for (const name of requiredChecks) {
-                const c = checkMap[name];
-                if (c && c.status === 'completed' && c.conclusion !== 'success') {
-                  console.log(`❌ Required check '${name}' failed (${c.conclusion}) — aborting`);
-                  failedEarly = true;
-                }
-              }
-              if (failedEarly) {
-                core.setOutput('ready', 'false');
-                core.setOutput('reason', 'failure');
-                core.setOutput('pr_number', String(prNumber));
-                return;
-              }
-
-              // Check if all required checks are completed
-              const allRequired = requiredChecks.every(name => {
-                const c = checkMap[name];
-                return c && c.status === 'completed';
-              });
-
-              // Check if any conditional checks that exist are still pending
-              const allConditional = conditionalChecks.every(name => {
-                const c = checkMap[name];
-                return !c || c.status === 'completed';
-              });
-
-              if (allRequired && allConditional) {
-                // All checks are done — evaluate results
-                let allPassed = true;
-
-                for (const name of requiredChecks) {
-                  const c = checkMap[name];
-                  if (c.conclusion === 'success') {
-                    console.log(`✅ ${name}: passed`);
-                  } else {
-                    console.log(`❌ Required check '${name}': ${c.conclusion}`);
-                    allPassed = false;
-                  }
-                }
-
-                for (const name of conditionalChecks) {
-                  const c = checkMap[name];
-                  if (!c) {
-                    console.log(`⏭️ Conditional check '${name}': not found (did not run — skipping)`);
-                  } else if (['success', 'skipped', 'neutral'].includes(c.conclusion)) {
-                    console.log(`✅ ${name}: passed`);
-                  } else {
-                    console.log(`❌ Conditional check '${name}': ${c.conclusion} (ran but did not pass)`);
-                    allPassed = false;
-                  }
-                }
-
-                core.setOutput('ready', allPassed ? 'true' : 'false');
-                if (!allPassed) core.setOutput('reason', 'failure');
-                core.setOutput('pr_number', String(prNumber));
-                return;
-              }
-
-              // Some checks are still pending — log and wait
-              const pending = [
-                ...requiredChecks.filter(n => !checkMap[n] || checkMap[n].status !== 'completed'),
-                ...conditionalChecks.filter(n => checkMap[n] && checkMap[n].status !== 'completed'),
-              ];
-              console.log(`⏳ Attempt ${attempt}/${MAX_ATTEMPTS}: waiting for: ${pending.join(', ')}`);
-
-              if (attempt < MAX_ATTEMPTS) {
-                await sleep(POLL_INTERVAL_MS);
-              }
+              pending = requiredChecks.filter(n => checkMap[n]?.status !== 'completed');
+              if (!pending.length) break;
+              if (attempt < 3) await sleep(10_000);
             }
 
-            console.log('⏰ Timed out waiting for required checks to complete — skipping merge');
-            core.setOutput('ready', 'false');
-            core.setOutput('reason', 'timeout');
+            const failed = requiredChecks.filter(
+              n => checkMap[n]?.status === 'completed' && checkMap[n].conclusion !== 'success');
+            for (const name of requiredChecks) {
+              console.log(`${name}: ${checkMap[name]?.conclusion || checkMap[name]?.status || 'absent'}`);
+            }
+
             core.setOutput('pr_number', String(prNumber));
+            // An empty list must never merge.
+            const ready = requiredChecks.length > 0 && !failed.length && !pending.length;
+            core.setOutput('ready', ready ? 'true' : 'false');
+            if (failed.length) core.setOutput('reason', 'failure');
 
       - name: 🎫 File issue on CI failure (Renovate PRs only)
-        # Only for a genuine red check — a timeout (checks still running/slow) is not a breaking change.
+        # Only for a genuine red check: a check still missing is not a breaking change.
         if: inputs.file-issue-on-failure && steps.check-status.outputs.reason == 'failure' && steps.check-status.outputs.pr_number != ''
         uses: actions/github-script@v9
         env:
@@ -269,7 +189,6 @@ jobs:
           AM_BASE: ${{ inputs.base-branch }}
           AM_BLOCK_LABEL: ${{ inputs.block-label }}
           AM_REQUIRED: ${{ inputs.required-checks }}
-          AM_CONDITIONAL: ${{ inputs.conditional-checks }}
           AM_LABEL: ${{ inputs.failure-issue-label }}
           AM_METHOD: ${{ inputs.merge-method }}
         with:

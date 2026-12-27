@@ -10,7 +10,7 @@ Consumer repositories reference workflows as:
 ```yaml
 jobs:
   validate:
-    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-pr-validation.yml@main
+    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-pr-validation.yml@v1
     secrets: inherit
     with:
       node-version: '24'
@@ -27,12 +27,11 @@ jobs:
   reusable-dependency-review.yml    # CVE + license checks via dependency-review-action
   reusable-auto-merge.yml           # Squash-merge when all required checks pass
 
-examples/
-  kanban/   # Ready-to-use caller workflows for KanbanVibecoded
-  journal/  # Ready-to-use caller workflows for JournalVibecoded
+examples/   # ci.yml + auto-merge.yml to start a project, labeler.yml
+tests/      # auto-merge scripts run against a fake GitHub API
 ```
 
-All reusable workflows are in `.github/workflows/`. The `examples/` directory contains production-ready caller files for each project — copy them to the target project's `.github/workflows/` to migrate from inline workflows to reusable ones.
+Each consumer has one `ci.yml` calling these workflows, ending in a `gate` job (`.github/actions/gate`). Consumers pin `@v1`: a merge here reaches them only once the tag is moved (`git tag -f v1 main && git push -f origin v1`).
 
 ## Workflow Architecture
 
@@ -98,35 +97,7 @@ Thin wrapper around `actions/dependency-review-action@v5`. Notable inputs:
 
 ### reusable-auto-merge.yml
 
-Triggered by `workflow_run` in the calling workflow. Verifies all `required-checks` (newline-separated names) are `completed/success` before squash-merging. Skips PRs that are draft, have conflicts, or carry `block-label`.
-
-## Project Differences Encoded in Examples
-
-| Concern | Kanban (`examples/kanban/`) | Journal (`examples/journal/`) |
-|---|---|---|
-| Install | `npm ci` | `npm ci` × 3 (root + client + server prefix) |
-| Build env | `VITE_ENCRYPTION_KEY=ci-dummy-key` | none |
-| DB admin password | `postgres` | `test_password` |
-| Migrations | `npx drizzle-kit push --config=server/drizzle.config.js` | `npm run db:push --prefix server` |
-| RLS setup | `node server/db/apply-rls.js` | `npm run db:rls --prefix server` |
-| RLS tests | Separate job (`rls-test-command`) | Inline before vitest in `test-command` |
-| Coverage path | `coverage/` | `server/coverage/` |
-| Bundle mode | Absolute limits (JS 600KB, CSS 80KB) | Relative diff (JS 543KB baseline) |
-| Bundle dir | `.` | `client` |
-| Docker | Single Dockerfile | docker-compose |
-| Docker trigger | `push: tags v*` + PR path filter (Dockerfile) | `push: tags v*` + PR path filter (Dockerfile) |
-| Semgrep extras | `.semgrep.yml` | `p/typescript .semgrep.yml` |
-
-## Test Strategy: Parallel Validation
-
-To validate a reusable workflow before replacing an inline one in a project:
-
-1. **Copy** the relevant file from `examples/<project>/` to the project's `.github/workflows/` with a temporary name like `reusable-pr-validation.yml` alongside the existing `pr-validation.yml`
-2. **Both workflows run in parallel** on each PR — they produce separate check results and PR comments
-3. **Compare** the comments and check outcomes between inline and reusable
-4. Once confident, **replace** the inline workflow by renaming/deleting the old file
-
-The concurrency groups in the examples use different group names than the inline workflows, so they don't cancel each other during the test period.
+Triggered by `workflow_run` in the calling workflow. Squash-merges when every `required-checks` entry is `success`, only at the commit it checked. Skips drafts, conflicts, `block-label` and `needs-manual-migration`. Test a change with `node tests/auto-merge.test.js`.
 
 ## Action Versions
 

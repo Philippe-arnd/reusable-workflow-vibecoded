@@ -1,0 +1,27 @@
+name: Auto Merge
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  issues: write
+
+concurrency:
+  group: auto-merge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  auto-merge:
+    # Never for a fork's PR: its branch name is not ours, and this job holds a write token.
+    if: github.event.workflow_run.head_repository.full_name == github.repository
+    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-auto-merge.yml@v1
+    with:
+      required-checks: gate
+      triggering-conclusion: ${{ github.event.workflow_run.conclusion }}
+      triggering-branch: ${{ github.event.workflow_run.head_branch }}
+      file-issue-on-failure: true

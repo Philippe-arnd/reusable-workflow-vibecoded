@@ -17,9 +17,15 @@ jobs:
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color -shellcheck=
 
+  auto-merge-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: node tests/auto-merge.test.js
+
   # actionlint does not read action.yml: load and run the action for real.
   gate:
-    needs: [actionlint]
+    needs: [actionlint, auto-merge-test]
     if: always()
     runs-on: ubuntu-latest
     steps:

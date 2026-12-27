@@ -1,10 +1,10 @@
 # Reusable Workflow Vibecoded 🚀
 
-Reusable GitHub Actions workflows for projects built with the **Vibecoding** stack — React · Node · Express · Docker. Consumed today by **KanbanVibecoded** and **JournalVibecoded**, designed to accommodate any future project with the same stack.
+Reusable GitHub Actions workflows for projects built with the **Vibecoding** stack — React · Node · Express · Docker. Consumed by **KanbanVibecoded**, **JournalVibecoded**, **Ink-Gateway-App** and **Philapps-garage**, designed to accommodate any future project with the same stack.
 
 > Consumer repos reference workflows as:
 > ```yaml
-> uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/<name>.yml@main
+> uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/<name>.yml@v1
 > secrets: inherit
 > ```
 
@@ -61,7 +61,7 @@ rls-tests     ──┘
 jobs:
   validate:
     if: github.event.pull_request.draft == false
-    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-pr-validation.yml@main
+    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-pr-validation.yml@v1
     secrets: inherit
     with:
       node-version: '24'
@@ -110,7 +110,7 @@ bundle-analysis  ──┘
 jobs:
   security:
     if: github.event.pull_request.draft == false
-    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-security-performance.yml@main
+    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-security-performance.yml@v1
     secrets: inherit
     with:
       semgrep-extra-config: '.semgrep.yml'
@@ -127,7 +127,7 @@ Supports both single Dockerfile and Docker Compose. Triggers on release tag push
 
 > **Tag pattern is configurable** — `release-*` is the recommended convention. Use `v*` if your project follows semver tags.
 
-**🛢️ DB Upgrade Check** (job `db-upgrade-check`, PRs only): CI databases start empty, so a database major that cannot read an existing data directory (e.g. postgres 16 → 19) passes every other test and only breaks in production. This job reproduces the production situation: it starts each changed database service (postgres, mysql, mariadb, mongo, redis, valkey) with the base branch image, stops it, starts it again with the PR image on the same volume, and fails if it is not running and healthy without restarts. It takes about a minute, builds nothing, and is skipped when no database image changed. List `<caller job> / 🛢️ DB Upgrade Check` in the auto-merge `conditional-checks`.
+**🛢️ DB Upgrade Check** (job `db-upgrade-check`, PRs only): CI databases start empty, so a database major that cannot read an existing data directory (e.g. postgres 16 → 19) passes every other test and only breaks in production. This job reproduces the production situation: it starts each changed database service (postgres, mysql, mariadb, mongo, redis, valkey) with the base branch image, stops it, starts it again with the PR image on the same volume, and fails if it is not running and healthy without restarts. It takes about a minute, builds nothing, and is skipped when no database image changed.
 
 When `run-trivy-scan: true`, two Trivy passes run after the build:
 1. **SARIF scan** → results uploaded to the GitHub Security tab
@@ -167,7 +167,7 @@ concurrency:
 jobs:
   docker:
     if: github.event.pull_request.draft != true
-    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-docker-validation.yml@main
+    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-docker-validation.yml@v1
     secrets: inherit
     with:
       use-compose: false
@@ -195,7 +195,7 @@ Thin wrapper around `actions/dependency-review-action@v4`.
 ```yaml
 jobs:
   review:
-    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-dependency-review.yml@main
+    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-dependency-review.yml@v1
     secrets: inherit
     with:
       allow-dependencies-licenses: 'pkg:npm/lightningcss'
@@ -237,38 +237,16 @@ In the auto-merge caller: `workflows: ['CI']` and `required-checks: gate`.
 
 ## 🤖 Auto Merge
 
-Triggered by `workflow_run`. Verifies all `required-checks` are `completed/success` then squash-merges. Skips drafts, PRs with conflicts, and PRs carrying `block-label` or `needs-manual-migration`. Merges only the commit it checked. A conditional check that is `skipped` does not block.
-
-**Key inputs**
+Triggered by `workflow_run` when `CI` completes. Squash-merges the PR if every `required-checks` entry is `success`. Skips drafts, PRs with conflicts, and PRs carrying `block-label` or `needs-manual-migration`. Merges only the commit it checked.
 
 | Input | Default | Description |
 |:------|:--------|:------------|
-| `required-checks` | — | Newline-separated check names that must all pass |
-| `conditional-checks` | — | Block only if they ran — skip if the check run is absent |
+| `required-checks` | — | Newline-separated check names, normally just `gate` |
 | `merge-method` | `squash` | `squash` / `merge` / `rebase` |
 | `block-label` | `major-update` | PRs with this label require manual review |
+| `file-issue-on-failure` | `false` | Open an issue when a Renovate PR fails |
 
-```yaml
-on:
-  workflow_run:
-    workflows: ['PR Validation', 'Security & Performance', 'Dependency Review']
-    types: [completed]
-    branches: [main]
-
-jobs:
-  auto-merge:
-    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-auto-merge.yml@main
-    secrets: inherit
-    with:
-      required-checks: |
-        ✅ Quick Checks
-        🧪 Vitest Tests
-        🔑 Secret Detection
-        🛡️ Security Scan
-        🔎 Review Dependencies for Vulnerabilities
-      conditional-checks: |
-        🐳 Build & Validate Docker Image
-```
+Full caller: [`examples/auto-merge.yml`](examples/auto-merge.yml).
 
 ---
 
@@ -284,7 +262,7 @@ on:
 
 jobs:
   cleanup:
-    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-branch-cleanup.yml@main
+    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-branch-cleanup.yml@v1
     secrets: inherit
     with:
       base-branch: main
@@ -310,11 +288,11 @@ on:
 
 jobs:
   label:
-    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-auto-label.yml@main
+    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-auto-label.yml@v1
     secrets: inherit
 ```
 
-> Example `labeler.yml` configurations for Kanban and Journal are provided in `examples/`.
+> An example configuration is in [`examples/labeler.yml`](examples/labeler.yml).
 
 ---
 
@@ -341,7 +319,7 @@ on:
 
 jobs:
   update-baseline:
-    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-update-bundle-baseline.yml@main
+    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-update-bundle-baseline.yml@v1
     secrets: inherit
     with:
       install-command: npm ci --prefer-offline
@@ -369,49 +347,9 @@ Used internally by `reusable-pr-validation.yml` in both the `vitest-tests` and `
 
 ---
 
-## 📁 Project Examples
+## 📁 Examples
 
-Ready-to-use caller files in `examples/` — copy to the target project's `.github/workflows/`.
-
-| File | Kanban | Journal |
-|:-----|:------:|:-------:|
-| `pr-validation.yml` | ✅ | ✅ |
-| `security-performance.yml` | ✅ | ✅ |
-| `docker-validation.yml` | ✅ | ✅ |
-| `dependency-review.yml` | ✅ | ✅ |
-| `auto-merge.yml` | ✅ | ✅ |
-| `branch-cleanup.yml` | ✅ | ✅ |
-| `auto-label.yml` + `labeler.yml` | ✅ | ✅ |
-| `update-bundle-baseline.yml` | — | ✅ |
-
-**Key differences between projects**
-
-| Concern | Kanban | Journal |
-|:--------|:-------|:--------|
-| Install | `npm ci` | `npm ci` × 3 (root + client + server) |
-| Build env | `VITE_ENCRYPTION_KEY=ci-dummy-key` | — |
-| DB admin password | `postgres` | `test_password` |
-| Migrations | `npx drizzle-kit push` | `npm run db:push --prefix server` |
-| RLS setup | `node server/db/apply-rls.js` | `npm run db:rls --prefix server` |
-| RLS tests | Separate parallel job | Inline in `test-command` |
-| Coverage path | `coverage/` | `server/coverage/` |
-| Bundle mode | Absolute (JS 600 KB · CSS 80 KB) | Relative diff (JS 543 KB baseline) |
-| Bundle dir | `.` | `client/` |
-| Docker | Single Dockerfile · tag `release-*` | docker-compose |
-| Semgrep extras | `.semgrep.yml` | `p/typescript .semgrep.yml` |
-| Bundle baseline auto-update | — | ✅ |
-
----
-
-## 🧪 Test Strategy
-
-To validate a reusable workflow before replacing an existing inline one:
-
-1. **Copy** the example file to the project under a temporary name (e.g. `reusable-pr-validation.yml`) alongside the existing `pr-validation.yml`
-2. **Both run in parallel** on each PR — separate check entries and separate PR comments
-3. **Compare** outcomes, then replace the inline workflow once satisfied
-
-The example callers use distinct concurrency group names so they don't cancel each other during the parallel test period.
+`examples/ci.yml` and `examples/auto-merge.yml` are the starting point for a new project. Keep `renovate.json` on `"platformAutomerge": false`, so that only this auto-merge merges.
 
 ---
 

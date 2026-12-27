@@ -343,7 +343,7 @@ jobs:
           PORT="${{ inputs.compose-health-port }}"
           for i in $(seq 1 ${{ inputs.health-retries }}); do
             if docker compose exec -T "$SERVICE" \
-                wget -q -O- "http://localhost:${PORT}${{ inputs.health-endpoint }}" 2>/dev/null; then
+                wget -q -O- "http://127.0.0.1:${PORT}${{ inputs.health-endpoint }}" 2>/dev/null; then
               echo "Service $SERVICE is healthy"
               exit 0
             fi

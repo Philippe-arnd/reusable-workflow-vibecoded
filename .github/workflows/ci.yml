@@ -16,3 +16,14 @@ jobs:
       - uses: actions/checkout@v7
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color -shellcheck=
+
+  # actionlint does not read action.yml: load and run the action for real.
+  gate:
+    needs: [actionlint]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/gate
+        with:
+          needs: ${{ toJSON(needs) }}

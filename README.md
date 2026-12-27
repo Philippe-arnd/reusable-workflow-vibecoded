@@ -203,9 +203,41 @@ jobs:
 
 ---
 
+## 🚦 One CI workflow + gate
+
+The recommended setup: each project has a single `ci.yml` calling the blocks it needs, ending with a `gate` job. Auto-merge then watches one workflow and one check.
+
+```yaml
+# .github/workflows/ci.yml
+name: CI
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  validation:
+    uses: Philippe-arnd/reusable-workflow-vibecoded/.github/workflows/reusable-pr-validation.yml@v1
+  # ... security-performance, dependency-review, docker-validation
+
+  gate:
+    needs: [validation]   # every other job
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Philippe-arnd/reusable-workflow-vibecoded/.github/actions/gate@v1
+        with:
+          needs: ${{ toJSON(needs) }}
+```
+
+In the auto-merge caller: `workflows: ['CI']` and `required-checks: gate`.
+
+**Versions:** call with `@v1`. A merge here reaches projects only once the `v1` tag is moved: `git tag -f v1 main && git push -f origin v1`.
+
+---
+
 ## 🤖 Auto Merge
 
-Triggered by `workflow_run`. Verifies all `required-checks` are `completed/success` then squash-merges. Skips drafts, PRs with conflicts, and PRs carrying `block-label`.
+Triggered by `workflow_run`. Verifies all `required-checks` are `completed/success` then squash-merges. Skips drafts, PRs with conflicts, and PRs carrying `block-label` or `needs-manual-migration`. Merges only the commit it checked. A conditional check that is `skipped` does not block.
 
 **Key inputs**
 

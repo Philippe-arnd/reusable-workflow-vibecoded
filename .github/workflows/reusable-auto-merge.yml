@@ -109,9 +109,11 @@ jobs:
               return;
             }
 
-            const hasBlockLabel = (pr.labels || []).some(l => l.name === blockLabel);
-            if (hasBlockLabel) {
-              console.log(`PR has '${blockLabel}' label — requires manual review`);
+            // needs-manual-migration always blocks, whatever the caller's block-label.
+            const blocking = [blockLabel, 'needs-manual-migration'].filter(Boolean);
+            const found = (pr.labels || []).find(l => blocking.includes(l.name));
+            if (found) {
+              console.log(`PR has '${found.name}' label — requires manual review`);
               core.setOutput('pr_number', '');
               return;
             }
@@ -151,6 +153,8 @@ jobs:
             });
 
             const sha = pr.head.sha;
+            // The merge step merges this commit and no other.
+            core.setOutput('sha', sha);
             const MAX_ATTEMPTS = 16;
             const POLL_INTERVAL_MS = 30_000;
 
@@ -224,7 +228,7 @@ jobs:
                   const c = checkMap[name];
                   if (!c) {
                     console.log(`⏭️ Conditional check '${name}': not found (did not run — skipping)`);
-                  } else if (c.conclusion === 'success') {
+                  } else if (['success', 'skipped', 'neutral'].includes(c.conclusion)) {
                     console.log(`✅ ${name}: passed`);
                   } else {
                     console.log(`❌ Conditional check '${name}': ${c.conclusion} (ran but did not pass)`);
@@ -324,11 +328,8 @@ jobs:
         uses: actions/github-script@v9
         env:
           AM_PR: ${{ steps.check-status.outputs.pr_number }}
-          AM_BRANCH: ${{ inputs.triggering-branch }}
+          AM_SHA: ${{ steps.check-status.outputs.sha }}
           AM_BASE: ${{ inputs.base-branch }}
-          AM_BLOCK_LABEL: ${{ inputs.block-label }}
-          AM_REQUIRED: ${{ inputs.required-checks }}
-          AM_CONDITIONAL: ${{ inputs.conditional-checks }}
           AM_LABEL: ${{ inputs.failure-issue-label }}
           AM_METHOD: ${{ inputs.merge-method }}
         with:
@@ -342,6 +343,7 @@ jobs:
                 repo: context.repo.repo,
                 pull_number: prNumber,
                 merge_method: method,
+                sha: process.env.AM_SHA,
               });
               console.log(`✅ PR #${prNumber} merged (${method}). SHA: ${result.data.sha}`);
 

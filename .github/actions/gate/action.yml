@@ -5,7 +5,7 @@ description: >
   `if: always()` and every other job in `needs`.
 inputs:
   needs:
-    description: '${{ toJSON(needs) }}'
+    description: 'The needs context of the gate job, as JSON'
     required: true
 runs:
   using: composite

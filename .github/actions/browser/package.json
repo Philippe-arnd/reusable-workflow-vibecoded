@@ -1,0 +1,8 @@
+{
+  "name": "browser-action",
+  "private": true,
+  "description": "The browser of the Browser action. Its own folder: installing it never touches the dependencies of the app under test.",
+  "dependencies": {
+    "playwright": "1.66.1"
+  }
+}

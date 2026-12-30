@@ -1,0 +1,16 @@
+name: Browser
+description: >
+  Installs Chromium and Playwright, apart from the project: its dependencies stay
+  exactly those of its lockfile. The next steps of the job can then run a script
+  that does createRequire(import.meta.url)('playwright').
+runs:
+  using: composite
+  steps:
+    - name: 🌐 Install Chromium
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        npm ci --no-audit --no-fund
+        npx playwright install --with-deps --only-shell chromium
+        echo "NODE_PATH=$PWD/node_modules" >> "$GITHUB_ENV"

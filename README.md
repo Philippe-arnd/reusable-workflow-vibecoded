@@ -345,6 +345,28 @@ Used internally by `reusable-pr-validation.yml` in both the `vitest-tests` and `
 | 5 | Grant table/sequence permissions |
 | 6 | Run `db-rls-setup-command` (if set) |
 
+### `browser`
+
+Chromium and Playwright for a test of the built app. They are installed apart: the project's dependencies stay those of its lockfile, and the version is the same for every project.
+
+```yaml
+  browser:
+    name: Browser check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci && npm run build
+      - uses: Philippe-arnd/reusable-workflow-vibecoded/.github/actions/browser@v1
+      - run: node scripts/browser-check.js   # and `browser` in the needs of `gate`
+```
+
+The script belongs to the project: it signs in and does what the app exists for. It loads Playwright with `createRequire(import.meta.url)('playwright')`. Examples: [Kanban](https://github.com/Philippe-arnd/KanbanVibecoded/blob/main/scripts/browser-check.js), [Journal](https://github.com/Philippe-arnd/JournalVibecoded/blob/main/scripts/browser-check.mjs).
+
 ---
 
 ## 📁 Examples

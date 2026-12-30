@@ -101,7 +101,7 @@ Triggered by `workflow_run` in the calling workflow. Squash-merges when every `r
 
 ### Browser action (`.github/actions/browser`)
 
-Installs Playwright and Chromium in the action's own folder, then sets `NODE_PATH`. Never `npm install` it in the project: that resolves the whole project again and the test runs with other versions than the lockfile (seen on KanbanVibecoded, 23 packages changed). Its version is in the action's `package.json`, updated by Renovate. The journey itself stays in each project.
+Installs Playwright, axe (accessibility) and Chromium in the action's own folder, then sets `NODE_PATH`. Never `npm install` it in the project: that resolves the whole project again and the test runs with other versions than the lockfile (seen on KanbanVibecoded, 23 packages changed). Their versions are in the action's `package.json`, updated by Renovate. The journey itself stays in each project.
 
 ## Action Versions
 

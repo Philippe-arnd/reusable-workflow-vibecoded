@@ -23,9 +23,16 @@ jobs:
       - uses: actions/checkout@v7
       - run: node tests/auto-merge.test.js
 
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/browser
+      - run: node tests/browser.test.mjs
+
   # actionlint does not read action.yml: load and run the action for real.
   gate:
-    needs: [actionlint, auto-merge-test]
+    needs: [actionlint, auto-merge-test, browser]
     if: always()
     runs-on: ubuntu-latest
     steps:

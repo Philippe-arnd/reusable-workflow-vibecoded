@@ -28,7 +28,7 @@ jobs:
   reusable-auto-merge.yml           # Squash-merge when all required checks pass
 
 examples/   # ci.yml + auto-merge.yml to start a project, labeler.yml
-tests/      # auto-merge scripts run against a fake GitHub API
+tests/      # auto-merge scripts run against a fake GitHub API, the browser action
 ```
 
 Each consumer has one `ci.yml` calling these workflows, ending in a `gate` job (`.github/actions/gate`). Consumers pin `@v1`: a merge here reaches them only once the tag is moved (`git tag -f v1 main && git push -f origin v1`).
@@ -98,6 +98,10 @@ Thin wrapper around `actions/dependency-review-action@v5`. Notable inputs:
 ### reusable-auto-merge.yml
 
 Triggered by `workflow_run` in the calling workflow. Squash-merges when every `required-checks` entry is `success`, only at the commit it checked. Skips drafts, conflicts, `block-label` and `needs-manual-migration`. Test a change with `node tests/auto-merge.test.js`.
+
+### Browser action (`.github/actions/browser`)
+
+Installs Playwright and Chromium in the action's own folder, then sets `NODE_PATH`. Never `npm install` it in the project: that resolves the whole project again and the test runs with other versions than the lockfile (seen on KanbanVibecoded, 23 packages changed). Its version is in the action's `package.json`, updated by Renovate. The journey itself stays in each project.
 
 ## Action Versions
 

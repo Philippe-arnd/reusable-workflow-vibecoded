@@ -3,6 +3,7 @@
   "private": true,
   "description": "The browser of the Browser action. Its own folder: installing it never touches the dependencies of the app under test.",
   "dependencies": {
+    "@axe-core/playwright": "4.14.1",
     "playwright": "1.66.1"
   }
 }

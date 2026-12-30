@@ -365,7 +365,7 @@ Chromium and Playwright for a test of the built app. They are installed apart: t
       - run: node scripts/browser-check.js   # and `browser` in the needs of `gate`
 ```
 
-The script belongs to the project: it signs in and does what the app exists for. It loads Playwright with `createRequire(import.meta.url)('playwright')`. Examples: [Kanban](https://github.com/Philippe-arnd/KanbanVibecoded/blob/main/scripts/browser-check.js), [Journal](https://github.com/Philippe-arnd/JournalVibecoded/blob/main/scripts/browser-check.mjs).
+The script belongs to the project: it signs in and does what the app exists for. It loads Playwright with `createRequire(import.meta.url)('playwright')`, and the accessibility checker with `'@axe-core/playwright'`: call it on each screen the script goes through, once the animations are over. Examples: [Kanban](https://github.com/Philippe-arnd/KanbanVibecoded/blob/main/scripts/browser-check.js), [Journal](https://github.com/Philippe-arnd/JournalVibecoded/blob/main/scripts/browser-check.mjs).
 
 ---
 

@@ -2,7 +2,8 @@ name: Browser
 description: >
   Installs Chromium and Playwright, apart from the project: its dependencies stay
   exactly those of its lockfile. The next steps of the job can then run a script
-  that does createRequire(import.meta.url)('playwright').
+  that does createRequire(import.meta.url)('playwright'), and
+  '@axe-core/playwright' to check the accessibility of the screens it goes through.
 runs:
   using: composite
   steps:
